@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Create a patient account | Sleep Health{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <p class="kicker">Sleep Health Portal</p>
+  <h1>Create a patient account</h1>
+  <p>Save fictional sleep entries and compare symptoms with the NHANES survey sample.</p>
+  <p><strong>This is an educational demo, not a medical service.</strong> Don’t enter personal health information. Your email is used as a sign-in ID; there is no email verification or password reset.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label>Display name or nickname
+      <input name="display_name" value="{{ display_name|default('') }}" autocomplete="nickname" maxlength="100" required>
+    </label>
+    <label>Email
+      <input name="email" type="email" value="{{ email|default('') }}" autocomplete="username" maxlength="254" required>
+    </label>
+    <label>Password (at least 16 characters)
+      <input name="password" type="password" autocomplete="new-password" minlength="16" maxlength="256" required>
+    </label>
+    <label>Confirm password
+      <input name="confirm_password" type="password" autocomplete="new-password" minlength="16" maxlength="256" required>
+    </label>
+    <label style="display:flex;align-items:flex-start">
+      <input style="width:auto;margin:.2rem .35rem 0 0" name="demo_acknowledgment" type="checkbox" value="yes" required>
+      I’ll use fictional sleep entries only.
+    </label>
+    <button>Create account</button>
+  </form>
+  <p class="history">Already have an account? <a href="{{ url_for('login') }}">Sign in</a>.</p>
+</section>
+{% endblock %}

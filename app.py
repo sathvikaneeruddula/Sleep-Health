@@ -7,9 +7,12 @@ import re
 from pathlib import Path
 import secrets
 import sqlite3
+from collections import deque
 from datetime import timedelta
 from contextlib import closing
 from functools import wraps
+from threading import Lock
+from time import monotonic
 
 import click
 from flask import Flask, Response, abort, g, redirect, render_template, request, session, url_for
@@ -17,6 +20,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 ROOT = Path(__file__).resolve().parent
 ROLES = ("patient", "clinician", "administrator", "researcher")
+RESERVED_EMAILS = {
+    "patient@example.test", "clinician@example.test",
+    "admin@example.test", "researcher@example.test",
+}
+SIGNUP_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 NIGHTS = {0: "Never", 1: "Rarely (1–2 nights per week)",
           2: "Occasionally (3–4 nights per week)", 3: "Frequently (5+ nights per week)"}
 FIELDS = (
@@ -159,12 +167,28 @@ def create_app(config=None):
         PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
         SESSION_REFRESH_EACH_REQUEST=False,
         MAX_CONTENT_LENGTH=16 * 1024,
+        SIGNUP_POSTS_PER_MINUTE=10,
+        LOGIN_POSTS_PER_MINUTE=40,
     )
     if config:
         app.config.update(config)
     if not app.config["SECRET_KEY"] or len(app.config["SECRET_KEY"]) < 32:
         raise RuntimeError("Set SLEEP_SECRET_KEY to a random secret of at least 32 characters.")
     dummy_hash = generate_password_hash(secrets.token_urlsafe(32))
+    # This demo deploys a single worker. Service-wide caps bound expensive hashing.
+    auth_attempts = {"signup": deque(), "login": deque()}
+    auth_lock = Lock()
+
+    def auth_retry_after(action, limit):
+        with auth_lock:
+            now = monotonic()
+            attempts = auth_attempts[action]
+            while attempts and now - attempts[0] >= 60:
+                attempts.popleft()
+            if len(attempts) >= limit:
+                return max(1, math.ceil(60 - (now - attempts[0])))
+            attempts.append(now)
+        return None
 
     def db():
         if "db" not in g:
@@ -327,7 +351,11 @@ def create_app(config=None):
         if g.account is not None:
             return redirect(url_for("home"))
         if request.method == "GET":
-            return render_template("login.html")
+            return render_template("login.html", created=request.args.get("created") == "1")
+        if (retry := auth_retry_after("login", app.config["LOGIN_POSTS_PER_MINUTE"])) is not None:
+            return render_template("login.html", error="Too many sign-in attempts. Try again in a minute."), 429, {
+                "Retry-After": str(retry),
+            }
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
         account = db().execute(
@@ -342,6 +370,46 @@ def create_app(config=None):
             session.permanent = True
             return redirect(url_for("home"), code=303)
         return render_template("login.html", error="Invalid email or password."), 401
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        if g.account is not None:
+            return redirect(url_for("home"))
+        if request.method == "GET":
+            return render_template("register.html")
+        email = request.form.get("email", "").strip().lower()
+        name = request.form.get("display_name", "").strip()
+        password = request.form.get("password", "")
+        form = {"email": email[:254], "display_name": name[:100]}
+
+        def registration_error(message, status=400):
+            return render_template("register.html", error=message, **form), status
+
+        if (retry := auth_retry_after("signup", app.config["SIGNUP_POSTS_PER_MINUTE"])) is not None:
+            return render_template("register.html", error="Too many sign-up attempts. Try again in a minute.",
+                                   **form), 429, {"Retry-After": str(retry)}
+        if len(email) > 254 or not SIGNUP_EMAIL.fullmatch(email):
+            return registration_error("Enter an email address in the format name@example.com.")
+        if not 1 <= len(name) <= 100:
+            return registration_error("Enter a display name or nickname up to 100 characters.")
+        if not 16 <= len(password) <= 256 or len(password.strip()) < 16:
+            return registration_error("Choose a password of at least 16 characters (up to 256).")
+        if password != request.form.get("confirm_password", ""):
+            return registration_error("The passwords do not match.")
+        if request.form.get("demo_acknowledgment") != "yes":
+            return registration_error("Confirm that you’ll use fictional sleep entries.")
+        if email in RESERVED_EMAILS:
+            return registration_error("Could not create an account with that email. Try signing in or use a different email.", 409)
+        with db() as connection:
+            created = connection.execute(
+                """INSERT INTO APP_USER (email, password_hash, display_name, role)
+                   VALUES (?, ?, ?, 'patient') ON CONFLICT(email) DO NOTHING""",
+                (email, generate_password_hash(password), name),
+            )
+        if created.rowcount != 1:
+            return registration_error("Could not create an account with that email. Try signing in or use a different email.", 409)
+        session.clear()
+        return redirect(url_for("login", created=1), code=303)
 
     @app.post("/logout")
     def logout():
