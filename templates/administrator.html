@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sleep symptom summary | Sleep Health{% endblock %}
+{% block body %}
+<p class="kicker">Administrator workspace</p>
+<h1>Sleep symptoms by age and sex</h1>
+<p>NHANES 2017–2018 summary for participants aged 16 or older. This dashboard shows group counts only.</p>
+<section class="card">
+  <h2>Symptom counts</h2>
+  <p>Each symptom cell shows <strong>the number reporting the symptom / the number with a valid answer</strong>. Missing responses are excluded from that symptom’s denominator.</p>
+  <div class="table-wrap"><table>
+    <thead><tr>
+      <th scope="col">Age group</th><th scope="col">Sex (survey field)</th><th scope="col">Participants in group</th>
+      <th scope="col">Frequent snoring</th><th scope="col">Frequent snorting or breathing pauses</th>
+      <th scope="col">Daytime sleepiness often or almost always</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row">{{ age_bands[row.age_band] }}</th><td>{{ sex_labels[row.sex] }}</td>
+      <td>{{ "{:,}".format(row.people) }}</td>
+      {% for symptom in ("snoring", "pauses", "sleepiness") %}
+      <td>{{ "{:,}".format(row[symptom ~ "_count"]) }} / {{ "{:,}".format(row[symptom ~ "_valid"]) }}</td>
+      {% endfor %}
+    </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot>
+    <tr>
+      <th scope="row" colspan="2">Total</th><td>{{ "{:,}".format(rows|sum(attribute="people")) }}</td>
+      {% for symptom in ("snoring", "pauses", "sleepiness") %}
+      <td><strong>{{ "{:,}".format(totals[symptom ~ "_count"]) }} / {{ "{:,}".format(totals[symptom ~ "_valid"]) }}</strong></td>
+      {% endfor %}
+    </tr>
+    </tfoot>
+  </table></div>
+  <p>“Frequent” means five or more nights per week. Daytime sleepiness is counted at five or more times per month.</p>
+  <small>Unweighted survey counts, not national estimates or diagnoses. No participant profiles or private sleep entries are shown.</small>
+</section>
+{% endblock %}

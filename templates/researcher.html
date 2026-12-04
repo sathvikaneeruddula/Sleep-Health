@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Survey comparisons | Sleep Health{% endblock %}
+{% block body %}
+<p class="kicker">Researcher workspace</p>
+<h1>Compare sleep symptoms across groups</h1>
+<p>NHANES 2017–2018 participants aged 20 or older. Choose a grouping and symptom to run a read-only comparison.</p>
+<section class="card">
+  <h2>Research question</h2>
+  <form method="get" action="{{ url_for('researcher') }}">
+    <div class="fields">
+      <label>Group by
+        <select name="group">
+          {% for key, spec in group_options.items() %}
+          <option value="{{ key }}"{% if key == group %} selected{% endif %}>{{ spec[0] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Sleep symptom
+        <select name="outcome">
+          {% for key, spec in outcome_options.items() %}
+          <option value="{{ key }}"{% if key == outcome %} selected{% endif %}>{{ spec[0] }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <button>Run comparison</button>
+  </form>
+</section>
+<section class="card history">
+  <h2>{{ outcome_options[outcome][0] }} by {{ group_options[group][0]|lower }}</h2>
+  <p>{{ outcome_options[outcome][3] }} The percentage is the number reporting the symptom divided by the number with a valid symptom answer.</p>
+  {% if group == "smoking" %}<p>Current smoking status was asked of respondents who reported smoking at least 100 cigarettes in their lifetime. “Not at all” is not a never-smoker group.</p>{% endif %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Group</th><th scope="col">Reporting symptom</th><th scope="col">Valid symptom answers</th><th scope="col">Unweighted percent</th></tr></thead>
+    <tbody>
+      {% for label, reporting, valid, percent in rows %}
+      <tr><th scope="row">{{ label }}</th><td>{{ "{:,}".format(reporting) }}</td>
+        <td>{{ "{:,}".format(valid) }}</td><td>{% if percent %}{{ percent }}%{% else %}—{% endif %}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table></div>
+  <p><a href="{{ url_for('researcher_csv', group=group, outcome=outcome) }}">Download these results as CSV</a></p>
+  <small>Missing group values are excluded. These are descriptive comparisons, not national estimates, diagnoses, or evidence of causation. The comparison uses grouped survey data only.</small>
+</section>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Survey participant lookup | Sleep Health{% endblock %}
+{% block body %}
+<p class="kicker">Clinician workspace</p>
+<h1>Survey participant lookup</h1>
+<p>Find a read-only profile from NHANES 2017–2018. These are survey records, not clinic patients or diagnoses.</p>
+<section class="card">
+  <form method="get" action="{{ url_for('clinician') }}">
+    <label>Participant ID (SEQN)
+      <input name="seqn" value="{{ search|default('') }}" inputmode="numeric" pattern="[0-9]{1,12}"
+             maxlength="12" required placeholder="Try 93706">
+    </label>
+    <p>Use 93706 to see a sample profile with blood-pressure readings.</p>
+    <button>Look up participant</button>
+  </form>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+</section>
+{% if groups %}
+<section class="history" aria-labelledby="profile-heading">
+  <h2 id="profile-heading">Participant {{ seqn }}</h2>
+  <div class="grid">
+  {% for group, fields in groups %}
+    <section class="card" aria-label="{{ group }}">
+      <h2>{{ group }}</h2>
+      <table><tbody>
+      {% for label, value in fields %}<tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>{% endfor %}
+      </tbody></table>
+    </section>
+  {% endfor %}
+    <section class="card">
+      <h2>Blood pressure</h2>
+      {% if blood_pressure %}
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Reading</th><th scope="col">Systolic (mmHg)</th><th scope="col">Diastolic (mmHg)</th></tr></thead>
+        <tbody>{% for number, systolic, diastolic in blood_pressure %}
+          <tr><th scope="row">{{ number }}</th><td>{{ systolic }}</td><td>{{ diastolic }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p>No readings were recorded for this participant.</p>{% endif %}
+    </section>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

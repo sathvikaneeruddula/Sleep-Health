@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}My sleep entries | Sleep Health{% endblock %}
+{% block body %}
+<p class="kicker">Patient workspace</p>
+<h1>My sleep entries</h1>
+<p>Signed in as {{ g.account.display_name }}. Use fictional responses for the class demo.</p>
+{% if saved and not error %}<p class="success" role="status">Sleep entry saved.</p>{% endif %}
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="grid">
+  <section class="card">
+    <h2>New sleep entry</h2>
+    <p>Answer at least one question. Leave any others blank.</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ session.csrf }}">
+      <div class="fields">
+        {% for key, label, options in fields %}
+        <label>{{ label }}
+        {% if options is none %}
+        <input name="{{ key }}" type="number" min="0" max="24" step="any" value="{{ submitted.get(key, '') }}">
+        {% else %}
+        <select name="{{ key }}">
+          <option value="">Not answered</option>
+          {% for code, description in options.items() %}
+          <option value="{{ code }}"{% if submitted.get(key) == code|string %} selected{% endif %}>{{ description }}</option>
+          {% endfor %}
+        </select>
+        {% endif %}
+        </label>
+        {% endfor %}
+      </div>
+      <button>Save sleep entry</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Comparison for your latest saved entry</h2>
+    {% if comparisons %}
+    <p><strong>Saved:</strong> {{ entries[0].entered_at }} UTC</p>
+    <p>Each percentage is the share of NHANES 2017–2018 respondents with a valid answer who reported the symptom <strong>at least as often</strong> as you did. The comparison updates only when you save a new entry.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Symptom</th><th scope="col">Your answer</th><th scope="col">At least as often</th></tr></thead>
+      <tbody>
+      {% for label, answer, matching, valid, percent in comparisons %}
+      <tr>
+        <th scope="row">{{ label }}</th>
+        <td>{{ answer if answer is not none else "Not answered" }}</td>
+        <td>{% if percent is not none %}
+          <strong>{{ percent }}%</strong><br><small>{{ "{:,}".format(matching) }} of {{ "{:,}".format(valid) }}</small>
+        {% elif answer is not none %}No valid survey answers{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}
+    <p>No saved entry yet. Answer at least one symptom question and save to see how your response compares with the NHANES 2017–2018 sample.</p>
+    {% endif %}
+    <small>Unweighted sample comparison. This is not a sleep apnea diagnosis or a risk score.</small>
+  </section>
+</div>
+<section class="card history">
+  <h2>Recent entries</h2>
+  {% if entries %}
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">Saved (UTC)</th>{% for key, label, options in fields %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for entry in entries %}<tr><td>{{ entry.entered_at }}</td>
+      {% for key, label, options in fields %}
+      {% set value = entry[key] %}
+      <td>{% if value is none %}—{% elif options is none %}{{ value }}{% else %}{{ options[value] }}{% endif %}</td>
+      {% endfor %}
+    </tr>{% endfor %}
+    </tbody></table></div>
+    <small>Up to 25 of your latest entries.</small>
+  {% else %}
+    <p>No entries yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

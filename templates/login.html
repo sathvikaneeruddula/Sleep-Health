@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Sign in | Sleep Health{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <p class="kicker" style="display:flex;align-items:center;gap:.55rem">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
+      <path d="M18.4 15.3A7.6 7.6 0 0 1 8.7 5.6 7.6 7.6 0 1 0 18.4 15.3Z"
+            stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M17.5 3.4v5.2m-2.6-2.6h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>
+    Sleep Health Portal
+  </p>
+  <h1>Sign in</h1>
+  <p>Sign in to open your dashboard and explore sleep health data from NHANES.</p>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="csrf" value="{{ session.csrf }}">
+    <label>Email<input name="email" type="email" autocomplete="username" maxlength="254" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label>
+    <button>Sign in</button>
+  </form>
+</section>
+{% endblock %}
